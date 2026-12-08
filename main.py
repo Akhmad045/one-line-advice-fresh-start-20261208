@@ -111,6 +111,14 @@ EXPECTED_SHA256 = (
     "23ef639107bd90156c155c070f713b987c93363e16ede368ad5163b9611ce047"
 )
 
+# Worn phrases the judge brief penalises under criterion 4 (freshness).
+# The self-test fails if any of them appears in the entry.
+BANNED_PHRASES = (
+    "journey", "chapter", "silver lining", "new door", "blank page",
+    "don't look back", "believe in yourself", "best time to start",
+    "every ending is a beginning", "one step at a time",
+)
+
 DEFAULT_DEST = Path("/output/entry.txt")
 
 
@@ -131,8 +139,9 @@ def self_test() -> int:
     """Verify the entry exactly as the gate will see it.
 
     Checks: exact bytes and sha256, 1-120 characters, not whitespace-only,
-    single line, no trailing newline, deterministic (two writes identical),
-    and a read-back gate verification on the written file.
+    single line, no trailing newline, no worn phrase from the judge brief's
+    freshness criterion, deterministic (two writes identical), and a
+    read-back gate verification on the written file.
     """
     data = entry_bytes()
     text = data.decode("utf-8")
@@ -148,6 +157,10 @@ def self_test() -> int:
         problems.append("entry is not a single line")
     if text != text.rstrip("\n"):
         problems.append("entry has a trailing newline")
+    lowered = text.lower()
+    for phrase in BANNED_PHRASES:
+        if phrase in lowered:
+            problems.append(f"entry uses worn phrase {phrase!r} (judge criterion 4)")
 
     # Determinism + read-back gate: write twice to temp paths and compare.
     import tempfile
@@ -170,7 +183,8 @@ def self_test() -> int:
         for p in problems:
             print(f"FAIL: {p}", file=sys.stderr)
         return 1
-    print("self-test OK: gate 1-120 chars, one line, deterministic, sha256 match")
+    print("self-test OK: gate 1-120 chars, one line, no worn phrase, "
+          "deterministic, sha256 match")
     return 0
 
 
